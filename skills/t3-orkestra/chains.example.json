@@ -1,0 +1,13 @@
+{
+  "_comment": "Copy to chains.json and replace every <...> value. Order is fallback order: cheapest first.",
+  "worker": [
+    { "providerInstanceId": "<free-provider>", "model": "<free-model>", "options": {}, "private_ok": false },
+    { "providerInstanceId": "<paid-provider>", "model": "<small-model>", "options": { "effort": "medium" }, "private_ok": true }
+  ],
+  "advisor": [
+    { "providerInstanceId": "<provider>", "model": "<strong-model>", "options": { "effort": "medium" }, "private_ok": true }
+  ],
+  "verifier": [
+    { "providerInstanceId": "<provider>", "model": "<model-from-another-family>", "options": {}, "private_ok": false }
+  ]
+}

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" font-family="Segoe UI,Helvetica,Arial,sans-serif" role="img" aria-label="t3-orkestra logo">
+<title>t3-orkestra logo</title>
+<rect width="256" height="256" rx="48" fill="#0d1117"/>
+<g stroke="#d29922" stroke-width="14" fill="none" stroke-linecap="round" stroke-linejoin="round"><circle cx="128" cy="62" r="22"/><circle cx="64" cy="190" r="22"/><circle cx="128" cy="190" r="22"/><circle cx="192" cy="190" r="22"/><path d="M128 84v84M112 78 76 170M144 78l36 92"/></g>
+</svg>
