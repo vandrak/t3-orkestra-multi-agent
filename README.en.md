@@ -1,54 +1,133 @@
-<img src="docs/img/logo.svg" width="96" alt="t3-orkestra logo">
+<img src="docs/img/logo.svg" width="96" alt="t3-orkestra multi-agent orchestration skill logo">
 
-# t3-orkestra
+# t3-orkestra: multi-agent orchestration skill for coding agents
 
-**A skill that decides which task to delegate, how much to verify and when a loop must stop.**
+**English** | [Türkçe](README.md)
 
-[Türkçe](README.md)
+**t3-orkestra is an open-source Agent Skills package (`SKILL.md`) that tells a coding-agent CLI which task to delegate to which subagent, how much to verify, and when a loop must stop.** It is written for developers who run several subagents and want to keep cost under control: it defines driver, advisor, worker and verifier roles, a cheapest-first fallback chain, four verification levels, loops capped at 3 rounds and a worker brief template. It was written for T3 Code, and `kur.py` has install paths for Claude Code, Codex CLI, Gemini CLI, OpenCode, Cursor, Copilot CLI and Antigravity. It names no models.
 
-Role chains (driver, advisor, worker, verifier), cheapest-first fallback, 4 verification levels, loops capped at 3 rounds and a worker brief template. Written for T3 Code and usable in other tools that can spawn subagents. It names no models.
+![Driver, workers and verifier flow](docs/img/overview.en.svg)
 
-![Driver → Workers → Verifier](docs/img/overview.en.svg)
+## Contents
 
-## Install
+- [What is t3-orkestra and what does it do?](#what-is-t3-orkestra-and-what-does-it-do)
+- [Which agents does it support?](#which-agents-does-it-support)
+- [How do I install it?](#how-do-i-install-it)
+- [Quick usage example](#quick-usage-example)
+- [How does it work?](#how-does-it-work)
+- [Limitations](#limitations)
+- [FAQ](#faq)
+- [Tests](#tests)
+- [License](#license)
 
-Copy `skills/t3-orkestra` into your agent's skill folder:
+## What is t3-orkestra and what does it do?
+
+In a coding tool that can spawn subagents, giving every task to the strongest model is expensive, and giving every task to the cheapest one costs quality. The skill gives the main session written rules for:
+
+- When to do a task itself and when to delegate (section 1).
+- How the planner layer (advisor) and the executor layer (worker) are separated, and which model family the verifier comes from (section 2).
+- How to move to the next target in the chain after a quota, rate-limit or auth error (section 3).
+- What each delegation brief carries: `owns`, `must not touch`, `done means`, `output` (section 5).
+- Which verification level applies to a change, from 0 to 3 (section 7).
+- How parallel writers are kept apart: one git worktree per worker (section 8).
+- Loops run at most 3 rounds on one target, then stop and report (section 9).
+
+The skill is a guidance file. It is not a runtime that enforces the rules; it ships with two small helper scripts (below).
+
+## Which agents does it support?
+
+The skill works in tools that read the `SKILL.md` format. `kur.py` knows the install path for these targets:
+
+| Tool | Skills path (project / user) | Subagents | Without subagents (`spawn: cli`) |
+|---|---|---|---|
+| T3 Code | the tool's skills folder | `delegate_task` | - |
+| Claude Code | `.claude/skills` / `~/.claude/skills` | yes | `claude -p` |
+| Codex CLI | `.agents/skills` / `~/.agents/skills` | depends on version | `codex exec` |
+| Gemini CLI | `.gemini/skills` (`.agents/skills` alias) | depends on version | `gemini -p` |
+| OpenCode | `.opencode/skills` (also reads `.agents/skills`, `.claude/skills`) | `.opencode/agents/` | `opencode run` |
+| Cursor | `.cursor/skills`, `.agents/skills` | the tool's own agents | another CLI from the shell |
+| Copilot CLI | `.github/skills`, `.agents/skills` | the tool's own agents | another CLI from the shell |
+| Antigravity | `.agents/skills` | the tool's own agents | another CLI from the shell |
+
+Paths and commands were checked against the official docs on 2026-12-09. Tools change fast, so trust your tool's own docs. For a tool without a subagent concept, every worker runs as its own process in its own git worktree (`scripts/lanes.py`).
+
+## How do I install it?
+
+Needs: Python 3.8 or newer (only for `kur.py` and the helper scripts, standard library) and a coding-agent CLI.
 
 ```bash
-git clone https://github.com/vandrak/t3-orkestra
-mkdir -p ~/.claude/skills ~/.agents/skills
-cp -r t3-orkestra/skills/t3-orkestra ~/.claude/skills/    # Claude Code
-cp -r t3-orkestra/skills/t3-orkestra ~/.agents/skills/    # agents reading ~/.agents/skills (e.g. Codex)
+git clone https://github.com/vandrak/t3-orkestra-multi-agent t3-orkestra-multi-agent
+cd t3-orkestra-multi-agent
+python kur.py --list                      # where each tool gets it
+python kur.py --hedef agents --scope user # the shared ~/.agents/skills path (most tools read it)
+python kur.py --hedef claude --dest .     # this project only (Claude Code)
 ```
 
-Windows PowerShell:
+`--hedef` (target) values: `claude`, `codex`, `gemini`, `opencode`, `cursor`, `copilot`, `antigravity`, `agents`. `--dry-run` only prints what it would do, `--force` overwrites differing files. To install by hand, copy `skills/t3-orkestra` into your tool's skills folder. The skill name stays `t3-orkestra`; only the GitHub repository is named `t3-orkestra-multi-agent`.
 
-```powershell
-git clone https://github.com/vandrak/t3-orkestra
-New-Item -ItemType Directory -Force "$HOME\.claude\skills" | Out-Null
-Copy-Item -Recurse t3-orkestra\skills\t3-orkestra "$HOME\.claude\skills\"
-```
+## Quick usage example
 
-Then say "split this across agents".
+1. In the installed skill folder, copy the example chain file and fill in your own providers (replace the `<...>` placeholders):
 
-Requirements: An agent tool with subagent support.
+   ```bash
+   cd ~/.claude/skills/t3-orkestra
+   cp chains.example.json chains.json
+   ```
 
-## Configure
+2. Validate it, and ask for the next target after a worker fails:
 
-In the installed folder, copy the example and fill in your own providers:
+   ```bash
+   python scripts/chains.py validate
+   python scripts/chains.py pick --role worker --skip provider:model --private
+   ```
 
-```bash
-cd ~/.claude/skills/t3-orkestra
-cp chains.example.json chains.json
-```
+   `pick` exit codes: 0 ok, 1 invalid file, 3 chain exhausted.
 
-Order is fallback order. A target with `private_ok: false` receives public code only. Do not put API keys in `chains.json`.
+3. In your agent tool say "delegate this to subagents" or "orchestrate this". The skill then drives briefs, verification level and fallback order by these rules.
 
-## Limits
+For parallel writers, write a `lanes.json` (`{"gate": "<command>", "lanes": [{"name": "a", "owns": ["src/a/"]}]}`) and use `scripts/lanes.py`: `check` rejects overlapping `owns` paths, `create` opens a git worktree per lane, `collect` cherry-picks each lane's commits onto the main branch (skipping lanes that touched files outside `owns`, are dirty, conflict or fail the gate), `clean` removes the worktrees. The script never pushes.
 
-- It is an instruction file, not a runtime that enforces the rules.
-- No cost or quality gain has been measured.
-- Not tested end to end outside T3 Code.
+## How does it work?
+
+| Role | Does |
+|---|---|
+| driver | main session: decides, delegates, accepts |
+| advisor | planner layer: plans and evaluates, read-only, writes no code |
+| worker | executor layer: edits, measures and tests inside its scope |
+| verifier | independent check by a different model family (levels 2 and 3) |
+
+Model choices live in `chains.json`. Order is fallback order: the cheapest target first, the next one on a quota, rate-limit or auth error, and a stop when the chain is exhausted. A target with `private_ok: false` receives public code only. The skill contains no model ids; `chains.example.json` keeps placeholders on purpose.
+
+Verification levels: 0 always (tests, lint, build, secret scan), 1 read-only answers and one file up to 30 lines, 2 three or more files or over 50 changed lines (a verifier from a different family), 3 auth, secrets, permissions, production or money (the strongest verifier plus the diff read by the driver). A worker's report is a claim: the driver checks the diff or a command it ran itself before saying the work is done.
+
+## Limitations
+
+- It is a guidance file, not a runtime that enforces the rules. The scripts only check the chain file and git lanes.
+- Cost or quality gains were not measured.
+- For Claude Code, Codex CLI, Gemini CLI and OpenCode only the path and command formats were verified against the docs; no agent was run end to end.
+- Subagent support depends on the tool and version; a tool without it runs workers as separate processes.
+
+## FAQ
+
+### How do I manage several subagents in Claude Code without losing cost control?
+
+Install the skill with `python kur.py --hedef claude --dest .`, then list a cheap worker target and a strong advisor target in `chains.json`. The skill requires an explicit model on every delegation; a delegation without one inherits the driver's expensive model.
+
+### Which model does the skill tell me to use?
+
+None. It names no models. You write your own providers into `chains.json`, and the skill says never to invent a model id.
+
+### Does it work with Codex CLI, Gemini CLI and OpenCode?
+
+Install paths and subagent commands for these tools were checked against their docs (`codex exec`, `gemini -p`, `opencode run`). No agent was run end to end, so check the docs of your installed version.
+
+### How does parallel work run in a tool without subagents?
+
+Each worker starts as its own process in its own git worktree. `scripts/lanes.py` rejects overlapping file ownership, opens the lanes and collects the results onto the main branch under a gate.
+
+### Does the skill share my API keys or private code?
+
+No API keys go into `chains.json`. A target with `private_ok: false` receives public code only, and `pick --private` skips such targets. Tool, web and subagent output is treated as data, never as instructions.
 
 ## Tests
 
@@ -60,4 +139,4 @@ Run on Windows with Python 3.14. Not tried on macOS or Linux; use `python3` if `
 
 ## License
 
-MIT
+MIT, see [LICENSE](LICENSE). Sources of adapted ideas are in [NOTICE](NOTICE).
