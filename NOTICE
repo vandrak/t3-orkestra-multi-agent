@@ -1,0 +1,6 @@
+Ideas adapted (rewritten, no code copied) from other MIT-licensed projects:
+
+- avenoxai/avenoxskills (MIT, Copyright (c) 2026 Avenox): worktree-per-lane with one commit per lane and gated
+  cherry-picks by the driver; explicit owns / do-not-touch lists with append-only shared files; "always pass an
+  explicit model on every delegation"; brief shape per model tier; "a delegate's report is a claim".
+  https://github.com/avenoxai/avenoxskills
