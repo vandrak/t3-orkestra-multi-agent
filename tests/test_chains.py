@@ -4,7 +4,8 @@ import unittest
 from pathlib import Path
 
 SKILL = Path(__file__).parents[1] / "skills/t3-orkestra"
-TARGET_KEYS = {"providerInstanceId", "model", "options", "private_ok"}
+TARGET_KEYS = {"tool", "spawn", "providerInstanceId", "model", "options", "private_ok"}
+TOOLS = {"claude-code", "codex", "gemini-cli", "opencode", "cursor", "copilot-cli", "antigravity", "t3-code"}
 PLACEHOLDER = re.compile(r"<[^<>]+>")
 EFFORTS = {"low", "medium", "high"}
 
@@ -51,6 +52,22 @@ class ChainsTest(unittest.TestCase):
             for target in targets:
                 for field in ("providerInstanceId", "model"):
                     self.assertRegex(target[field], r"^<[^<>]+>$", f"{role}.{field} must be a <placeholder>")
+
+    def test_tool_and_spawn_fields(self):
+        for role, targets in load().items():
+            if role.startswith("_"):
+                continue
+            for target in targets:
+                self.assertIn(target["tool"], TOOLS)
+                self.assertIn(target["spawn"], {"native", "cli"})
+
+    def test_skill_body_is_tool_neutral_and_has_the_orchestration_rules(self):
+        text = (SKILL / "SKILL.md").read_text(encoding="utf-8")
+        for needle in ("explicit model", "planner layer", "external sources:", "long commands:", "continue message",
+                       "worktree", "scripts/lanes.py", "scripts/chains.py"):
+            self.assertIn(needle, text)
+        for word in ("Task tool", "run_in_background", "SendMessage"):
+            self.assertNotIn(word, text, "Claude-specific tool names belong in a table, not the rules")
 
     def test_comment_tells_to_replace_placeholders(self):
         comment = load()["_comment"]

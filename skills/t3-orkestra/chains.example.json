@@ -1,13 +1,13 @@
 {
-  "_comment": "Copy to chains.json and replace every <...> value. Order is fallback order: cheapest first.",
+  "_comment": "Copy to chains.json and replace every <...> value. Order is fallback order: cheapest first. tool = the agent CLI that runs the target (claude-code, codex, gemini-cli, opencode, cursor, copilot-cli, antigravity, t3-code). spawn = native (the tool's own subagent feature) or cli (a separate non-interactive process).",
   "worker": [
-    { "providerInstanceId": "<free-provider>", "model": "<free-model>", "options": {}, "private_ok": false },
-    { "providerInstanceId": "<paid-provider>", "model": "<small-model>", "options": { "effort": "medium" }, "private_ok": true }
+    { "tool": "opencode", "spawn": "native", "providerInstanceId": "<free-provider>", "model": "<free-model>", "options": {}, "private_ok": false },
+    { "tool": "codex", "spawn": "cli", "providerInstanceId": "<paid-provider>", "model": "<small-model>", "options": { "effort": "medium" }, "private_ok": true }
   ],
   "advisor": [
-    { "providerInstanceId": "<provider>", "model": "<strong-model>", "options": { "effort": "medium" }, "private_ok": true }
+    { "tool": "claude-code", "spawn": "native", "providerInstanceId": "<provider>", "model": "<strong-model>", "options": { "effort": "medium" }, "private_ok": true }
   ],
   "verifier": [
-    { "providerInstanceId": "<provider>", "model": "<model-from-another-family>", "options": {}, "private_ok": false }
+    { "tool": "gemini-cli", "spawn": "cli", "providerInstanceId": "<other-provider>", "model": "<model-from-another-family>", "options": {}, "private_ok": false }
   ]
 }

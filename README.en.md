@@ -12,26 +12,34 @@ Role chains (driver, advisor, worker, verifier), cheapest-first fallback, 4 veri
 
 ## Install
 
-Copy `skills/t3-orkestra` into your agent's skill folder:
-
 ```bash
 git clone https://github.com/vandrak/t3-orkestra
-mkdir -p ~/.claude/skills ~/.agents/skills
-cp -r t3-orkestra/skills/t3-orkestra ~/.claude/skills/    # Claude Code
-cp -r t3-orkestra/skills/t3-orkestra ~/.agents/skills/    # agents reading ~/.agents/skills (e.g. Codex)
+cd t3-orkestra
+python kur.py --list                      # where each tool gets it
+python kur.py --hedef agents --scope user # the shared ~/.agents/skills path (most tools read it)
+python kur.py --hedef claude --dest .     # this project only
 ```
 
-Windows PowerShell:
+`--hedef`: `claude`, `codex`, `gemini`, `opencode`, `cursor`, `copilot`, `antigravity`, `agents`. `--dry-run` only prints, `--force` overwrites differing files. To install by hand, copy `skills/t3-orkestra` into your tool's skills folder.
 
-```powershell
-git clone https://github.com/vandrak/t3-orkestra
-New-Item -ItemType Directory -Force "$HOME\.claude\skills" | Out-Null
-Copy-Item -Recurse t3-orkestra\skills\t3-orkestra "$HOME\.claude\skills\"
-```
+### Tool compatibility
 
-Then say "split this across agents".
+| Tool | Skills path (project / user) | Subagents | Without subagents (`spawn: cli`) |
+|---|---|---|---|
+| T3 Code | the tool's skills folder | `delegate_task` | - |
+| Claude Code | `.claude/skills` / `~/.claude/skills` | yes | `claude -p` |
+| Codex CLI | `.agents/skills` / `~/.agents/skills` | depends on version | `codex exec` |
+| Gemini CLI | `.gemini/skills` (`.agents/skills` alias) | depends on version | `gemini -p` |
+| OpenCode | `.opencode/skills` (also reads `.agents/skills`, `.claude/skills`) | `.opencode/agents/` | `opencode run` |
+| Cursor | `.cursor/skills`, `.agents/skills` | the tool's own agents | another CLI from the shell |
+| Copilot CLI | `.github/skills`, `.agents/skills` | the tool's own agents | another CLI from the shell |
+| Antigravity | `.agents/skills` | the tool's own agents | another CLI from the shell |
 
-Requirements: An agent tool with subagent support.
+Paths and commands were checked against the official docs on 2026-12-09; tools change fast, so trust your tool's own docs. For a tool without a subagent concept, every worker runs as its own process in its own git worktree (`scripts/lanes.py`).
+
+Then say "delegate this to subagents".
+
+Needs: Python 3.8+ (for the helper scripts, standard library only) and an agent CLI.
 
 ## Configure
 
@@ -44,11 +52,21 @@ cp chains.example.json chains.json
 
 Order is fallback order. A target with `private_ok: false` receives public code only. Do not put API keys in `chains.json`.
 
+
+Validation and fallback order:
+
+```bash
+python skills/t3-orkestra/scripts/chains.py validate
+python skills/t3-orkestra/scripts/chains.py pick --role worker --skip provider:model --private
+```
+
+For parallel writers, `scripts/lanes.py`: `check` rejects overlapping `owns` paths, `create` opens a git worktree per lane, `collect` cherry-picks each lane's commits onto the main branch (skipping lanes that touched files outside `owns`, are dirty, conflict or fail the gate), `clean` removes the worktrees.
+
 ## Limits
 
-- It is an instruction file, not a runtime that enforces the rules.
-- No cost or quality gain has been measured.
-- Not tested end to end outside T3 Code.
+- It is a guidance file, not a runtime that enforces the rules. The scripts only check the chain file and git lanes.
+- Cost or quality gains were not measured.
+- For Claude Code, Codex CLI, Gemini CLI and OpenCode only the path and command formats were verified against the docs; no agent was run end to end.
 
 ## Tests
 

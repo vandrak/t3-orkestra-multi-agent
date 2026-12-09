@@ -12,26 +12,34 @@ Rol zinciri (sürücü, danışman, işçi, denetçi), ucuzdan pahalıya yedekle
 
 ## Kurulum
 
-`skills/t3-orkestra` klasörünü aracınızın skill klasörüne kopyalayın:
-
 ```bash
 git clone https://github.com/vandrak/t3-orkestra
-mkdir -p ~/.claude/skills ~/.agents/skills
-cp -r t3-orkestra/skills/t3-orkestra ~/.claude/skills/    # Claude Code
-cp -r t3-orkestra/skills/t3-orkestra ~/.agents/skills/    # ~/.agents/skills okuyan araçlar (ör. Codex)
+cd t3-orkestra
+python kur.py --list                      # hangi araç için nereye kurulur
+python kur.py --hedef agents --scope user # ortak ~/.agents/skills yolu (çoğu araç okur)
+python kur.py --hedef claude --dest .     # yalnız bu projeye
 ```
 
-Windows PowerShell:
+`--hedef`: `claude`, `codex`, `gemini`, `opencode`, `cursor`, `copilot`, `antigravity`, `agents`. `--dry-run` yalnız gösterir, `--force` farklı dosyanın üstüne yazar. Elle kurmak isterseniz `skills/t3-orkestra` klasörünü aracın skill klasörüne kopyalayın.
 
-```powershell
-git clone https://github.com/vandrak/t3-orkestra
-New-Item -ItemType Directory -Force "$HOME\.claude\skills" | Out-Null
-Copy-Item -Recurse t3-orkestra\skills\t3-orkestra "$HOME\.claude\skills\"
-```
+### Araç uyumu
+
+| Araç | Skill yolu (proje / kullanıcı) | Alt ajan | Alt ajan yoksa (`spawn: cli`) |
+|---|---|---|---|
+| T3 Code | aracın skill klasörü | `delegate_task` | - |
+| Claude Code | `.claude/skills` / `~/.claude/skills` | var | `claude -p` |
+| Codex CLI | `.agents/skills` / `~/.agents/skills` | sürüme bağlı | `codex exec` |
+| Gemini CLI | `.gemini/skills` (`.agents/skills` takma adı) | sürüme bağlı | `gemini -p` |
+| OpenCode | `.opencode/skills` (`.agents/skills`, `.claude/skills` da okunur) | `.opencode/agents/` | `opencode run` |
+| Cursor | `.cursor/skills`, `.agents/skills` | aracın kendi ajanı | kabuktan başka CLI |
+| Copilot CLI | `.github/skills`, `.agents/skills` | aracın kendi ajanı | kabuktan başka CLI |
+| Antigravity | `.agents/skills` | aracın kendi ajanı | kabuktan başka CLI |
+
+Yolları ve komutları 09.12.2026'da resmî belgelerden doğruladım; araçlar hızlı değiştiği için kendi aracınızın belgesi esastır. Alt ajan kavramı olmayan araçta her işçi ayrı bir süreç olarak, kendi git worktree'sinde başlatılır (`scripts/lanes.py`).
 
 Sonra "bunu ajanlara dağıt" deyin.
 
-Gereken: Alt ajan desteği olan bir ajan aracı.
+Gereken: Python 3.8+ (yardımcı betikler için, yalnız standart kütüphane) ve bir ajan aracı.
 
 ## Ayar
 
@@ -44,11 +52,21 @@ cp chains.example.json chains.json
 
 Sıra yedekleme sırasıdır. `private_ok: false` olan hedefe yalnız herkese açık kod gider. `chains.json` dosyasına API anahtarı yazmayın.
 
+
+Doğrulama ve yedekleme sırası:
+
+```bash
+python skills/t3-orkestra/scripts/chains.py validate
+python skills/t3-orkestra/scripts/chains.py pick --role worker --skip saglayici:model --private
+```
+
+Paralel yazan işçiler için `scripts/lanes.py`: `check` çakışan `owns` yollarını reddeder, `create` her şerit için git worktree açar, `collect` her şeridin commit'ini ana dala cherry-pick eder (sınır dışı dosya, kirli şerit, çakışma ve kapı hatasında atlar), `clean` worktree'leri kaldırır.
+
 ## Sınırlar
 
-- Yönerge dosyasıdır, kuralları zorlayan bir çalışma zamanı değildir.
+- Yönerge dosyasıdır, kuralları zorlayan bir çalışma zamanı değildir. Betikler yalnız zincir dosyasını ve git şeritlerini denetler.
 - Maliyet veya kalite kazancı ölçülmedi.
-- T3 Code dışındaki araçlarda uçtan uca denenmedi.
+- Claude Code, Codex CLI, Gemini CLI, OpenCode gibi araçlarda yalnız yol ve komut biçimi belgelerden doğrulandı; uçtan uca ajan çalıştırması yapılmadı.
 
 ## Test
 
