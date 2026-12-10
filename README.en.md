@@ -69,6 +69,8 @@ python kur.py --hedef claude --dest .     # this project only (Claude Code)
 
 ## Quick usage example
 
+![Real output of plan.py and chains.py](docs/img/demo.svg)
+
 1. In the installed skill folder, copy the example chain file and fill in your own providers (replace the `<...>` placeholders):
 
    ```bash
@@ -102,8 +104,9 @@ Before starting workers, write the split as `plan.json` and check it:
 python scripts/plan.py check plan.json
 # wave 1: api, docs
 # wave 2: tests
-# estimated tokens: 142000 (advisor 12000, verifier 20000, worker 110000)
-# OVER BUDGET: 142000 > 120000; shrink scope or move work to a cheaper tier
+# wave 3: review
+# estimated tokens: 130000 (verifier 20000, worker 110000)
+# OVER BUDGET: 130000 > 120000; shrink scope or move work to a cheaper tier
 ```
 
 `check` rejects circular or unknown `depends_on`, a worker without `owns` or `done_means`, and tasks that can run at the same time but own overlapping paths. It prints the waves (tasks in one wave run in parallel) and the token estimate; over `budget.max_tokens` the exit code is 2. The optional `rates` are relative weights per role, not currency. The estimates are the driver's own guesses, so compare them with real usage after the run. `plan.py lanes plan.json --wave 1` turns one wave into a `lanes.json`.

@@ -69,6 +69,8 @@ python kur.py --hedef claude --dest .     # yalnız bu projeye (Claude Code)
 
 ## Kısa kullanım örneği
 
+![plan.py ve chains.py gerçek çıktısı](docs/img/demo.svg)
+
 1. Kurulu skill klasöründe örnek zincir dosyasını kopyalayıp kendi sağlayıcılarınızı yazın (`<...>` yer tutucularını değiştirin):
 
    ```bash
@@ -102,8 +104,9 @@ python kur.py --hedef claude --dest .     # yalnız bu projeye (Claude Code)
 python scripts/plan.py check plan.json
 # wave 1: api, docs
 # wave 2: tests
-# estimated tokens: 142000 (advisor 12000, verifier 20000, worker 110000)
-# OVER BUDGET: 142000 > 120000; shrink scope or move work to a cheaper tier
+# wave 3: review
+# estimated tokens: 130000 (verifier 20000, worker 110000)
+# OVER BUDGET: 130000 > 120000; shrink scope or move work to a cheaper tier
 ```
 
 `check`, döngüsel ya da bilinmeyen `depends_on`'ı, `owns` veya `done_means` taşımayan işçiyi ve aynı anda çalışabilen ama kesişen yolların sahibi olan görevleri reddeder. Dalgalar (aynı dalgadaki görevler paralel koşar) ve token tahmini yazdırılır; `budget.max_tokens` aşılırsa çıkış kodu 2 olur. İsteğe bağlı `rates` rol başına göreli ağırlıktır, para birimi değildir. Tahminler sürücünün kendi kestirimidir; işten sonra gerçek kullanımla karşılaştırın. `plan.py lanes plan.json --wave 1` bir dalgayı `lanes.json`'a çevirir.

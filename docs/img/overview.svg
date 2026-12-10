@@ -1,12 +1,20 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="900" height="200" viewBox="0 0 900 200" font-family="Segoe UI,Helvetica,Arial,sans-serif" role="img" aria-label="t3-orkestra: Sürücü -&gt; İşçiler -&gt; Denetçi">
-<title>t3-orkestra: Sürücü -&gt; İşçiler -&gt; Denetçi</title>
-<rect width="900" height="200" rx="16" fill="#0d1117"/>
-<rect x="30" y="60" width="240" height="80" rx="12" fill="#161b22" stroke="#d29922" stroke-width="2"/>
-<text x="150" y="106" fill="#e6edf3" font-size="18" text-anchor="middle">Sürücü</text>
-<path d="M278 100h42m-10-8 10 8-10 8" stroke="#d29922" stroke-width="3" fill="none"/>
-<rect x="330" y="60" width="240" height="80" rx="12" fill="#161b22" stroke="#d29922" stroke-width="2"/>
-<text x="450" y="106" fill="#e6edf3" font-size="18" text-anchor="middle">İşçiler</text>
-<path d="M578 100h42m-10-8 10 8-10 8" stroke="#d29922" stroke-width="3" fill="none"/>
-<rect x="630" y="60" width="240" height="80" rx="12" fill="#161b22" stroke="#d29922" stroke-width="2"/>
-<text x="750" y="106" fill="#e6edf3" font-size="18" text-anchor="middle">Denetçi</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="260" viewBox="0 0 1000 260" font-family="Segoe UI,Helvetica,Arial,sans-serif" role="img" aria-label="t3-orkestra: Plan denetimi -> Sürücü -> İşçiler (şeritler) -> Kapı + denetçi">
+<title>t3-orkestra</title><rect width="1000" height="260" rx="16" fill="#0d1117"/>
+<rect x="20" y="70" width="210" height="100" rx="12" fill="#161b22" stroke="#d29922" stroke-width="2"/>
+<text x="125" y="112" fill="#e6edf3" font-size="18" text-anchor="middle">Plan denetimi</text>
+<text x="125" y="140" fill="#8b949e" font-size="12" font-family="Consolas,monospace" text-anchor="middle">plan.py check</text>
+<path d="M236 120h28m-8-7 8 7-8 7" stroke="#d29922" stroke-width="3" fill="none"/>
+<rect x="270" y="70" width="210" height="100" rx="12" fill="#161b22" stroke="#d29922" stroke-width="2"/>
+<text x="375" y="112" fill="#e6edf3" font-size="18" text-anchor="middle">Sürücü</text>
+<text x="375" y="140" fill="#8b949e" font-size="12" font-family="Consolas,monospace" text-anchor="middle">chains.py pick / classify</text>
+<path d="M486 120h28m-8-7 8 7-8 7" stroke="#d29922" stroke-width="3" fill="none"/>
+<rect x="520" y="70" width="210" height="100" rx="12" fill="#161b22" stroke="#d29922" stroke-width="2"/>
+<text x="625" y="112" fill="#e6edf3" font-size="18" text-anchor="middle">İşçiler (şeritler)</text>
+<text x="625" y="140" fill="#8b949e" font-size="12" font-family="Consolas,monospace" text-anchor="middle">lanes.py status / collect</text>
+<path d="M736 120h28m-8-7 8 7-8 7" stroke="#d29922" stroke-width="3" fill="none"/>
+<rect x="770" y="70" width="210" height="100" rx="12" fill="#161b22" stroke="#d29922" stroke-width="2"/>
+<text x="875" y="112" fill="#e6edf3" font-size="18" text-anchor="middle">Kapı + denetçi</text>
+<text x="875" y="140" fill="#8b949e" font-size="12" font-family="Consolas,monospace" text-anchor="middle">python -m unittest</text>
+<path d="M375 178v26h250v-26" stroke="#8b949e" stroke-width="2" stroke-dasharray="5 4" fill="none"/>
+<text x="500" y="230" fill="#8b949e" font-size="13" text-anchor="middle">hedef atlanır, plan aşılırsa durur</text>
 </svg>
