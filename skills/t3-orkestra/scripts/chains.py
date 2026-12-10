@@ -3,7 +3,12 @@
 
   python chains.py validate [--file chains.json] [--allow-placeholders]
   python chains.py pick --role worker [--skip provider:model ...] [--private]
+  python chains.py classify "<error text>" [--attempt N]
 Exit codes: 0 ok, 1 invalid, 3 chain exhausted.
+
+`classify` turns an error message into a fallback decision: transient errors (rate limit, timeout, overload)
+are retried on the same target with a growing wait, up to MAX_RETRIES times; quota, auth and unknown-model
+errors skip the target for the rest of the task; anything else stops and reports.
 """
 import argparse
 import json
@@ -25,6 +30,29 @@ CLI_LAUNCH = {
     "gemini-cli": ["gemini", "-p"],
     "opencode": ["opencode", "run"],
 }
+
+
+MAX_RETRIES = 2
+# first match wins; order matters (a "quota exceeded" text can also say "429")
+ERROR_CLASSES = (
+    ("auth", "skip", re.compile(r"unauthori[sz]ed|\b401\b|\b403\b|invalid api key|authentication|permission denied|not logged in", re.I)),
+    ("quota", "skip", re.compile(r"quota|insufficient[_ ]credits?|billing|usage limit|credit balance|out of credits", re.I)),
+    ("model", "skip", re.compile(r"model (?:not found|does not exist|unavailable)|unknown model|unsupported model", re.I)),
+    ("rate", "retry", re.compile(r"rate[- ]?limit|\b429\b|too many requests|retry[- ]after", re.I)),
+    ("transient", "retry", re.compile(r"timed? ?out|timeout|overloaded|\b50[0234]\b|temporarily unavailable|connection (?:reset|refused)|stall", re.I)),
+)
+
+
+def classify(text, attempt=0):
+    """Fallback decision for one error: {class, action: retry|skip|stop, wait_seconds}."""
+    for name, action, pattern in ERROR_CLASSES:
+        if pattern.search(text):
+            if action == "retry":
+                if attempt >= MAX_RETRIES:
+                    return {"class": name, "action": "skip", "wait_seconds": 0, "reason": "retries used up"}
+                return {"class": name, "action": "retry", "wait_seconds": 10 * 3 ** attempt}
+            return {"class": name, "action": "skip", "wait_seconds": 0}
+    return {"class": "other", "action": "stop", "wait_seconds": 0}
 
 
 def load(path):
@@ -99,7 +127,13 @@ def main(argv=None):
     chosen.add_argument("--role", choices=ROLES, required=True)
     chosen.add_argument("--skip", nargs="*", default=[], help="providerInstanceId:model of targets that failed")
     chosen.add_argument("--private", action="store_true", help="the task carries private code: only private_ok targets")
+    sort = sub.add_parser("classify", help="decide retry, skip or stop for one error message")
+    sort.add_argument("text")
+    sort.add_argument("--attempt", type=int, default=0, help="how many times this target already failed with a transient error")
     args = parser.parse_args(argv)
+    if args.command == "classify":
+        print(json.dumps(classify(args.text, args.attempt)))
+        return 0
     chains = load(args.file)
     problems, warnings = validate(chains, getattr(args, "allow_placeholders", False))
     if args.command == "validate" or problems:

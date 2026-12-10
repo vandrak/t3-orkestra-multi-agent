@@ -4,6 +4,7 @@
   python lanes.py check   lanes.json
   python lanes.py create  lanes.json [--repo .] [--dir ../<repo>-lanes]
   python lanes.py collect lanes.json [--repo .]
+  python lanes.py status  lanes.json [--repo .] [--dir ...] [--json]
   python lanes.py clean   lanes.json [--repo .] [--dir ...] [--force]
 
 lanes.json: {"gate": "<command>", "lanes": [{"name": "a", "owns": ["src/a/", "docs/a.md"]}, ...]}
@@ -166,6 +167,50 @@ def cmd_collect(args):
     return status
 
 
+def lane_state(repo, sha, folder, lane):
+    worktree = folder / lane["name"]
+    if not worktree.exists():
+        return {"lane": lane["name"], "state": "missing", "commits": 0, "dirty": False, "outside": []}
+    commits = git(worktree, "rev-list", "--reverse", f"{sha}..HEAD").stdout.split()
+    dirty = bool(git(worktree, "status", "--porcelain").stdout.strip())
+    outside = [f for f in changed_files(worktree, sha) if not inside(f, lane["owns"])]
+    picked = False
+    if commits:
+        # a cherry-pick has a new hash, so ask git for patch-id equivalents ("-" = already on the driver's branch)
+        marks = git(repo, "cherry", "HEAD", commits[-1], check=False).stdout.split("\n")
+        picked = all(line.startswith("-") for line in marks if line.strip())
+    if outside:
+        state = "outside-owns"
+    elif dirty:
+        state = "uncommitted"
+    elif not commits:
+        state = "working"
+    elif picked:
+        state = "picked"
+    else:
+        state = "ready"
+    return {"lane": lane["name"], "state": state, "commits": len(commits), "dirty": dirty, "outside": outside}
+
+
+def cmd_status(args):
+    spec = load(args.spec)
+    problems = validate(spec)
+    if problems:
+        print("\n".join(problems))
+        return 1
+    repo, folder = Path(args.repo), lanes_dir(args.repo, args.dir)
+    sha = base_sha(args.repo, spec)
+    rows = [lane_state(repo, sha, folder, lane) for lane in spec["lanes"]]
+    if args.json:
+        print(json.dumps(rows, ensure_ascii=False))
+    else:
+        print(f"{'lane':<20} {'state':<13} commits")
+        for row in rows:
+            extra = f"  outside: {', '.join(row['outside'])}" if row["outside"] else ""
+            print(f"{row['lane']:<20} {row['state']:<13} {row['commits']}{extra}")
+    return 0
+
+
 def cmd_clean(args):
     spec = load(args.spec)
     folder = lanes_dir(args.repo, args.dir)
@@ -187,7 +232,7 @@ def cmd_clean(args):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
-    for name in ("check", "create", "collect", "clean"):
+    for name in ("check", "create", "collect", "status", "clean"):
         item = sub.add_parser(name)
         item.add_argument("spec")
         if name != "check":
@@ -195,6 +240,8 @@ def main(argv=None):
             item.add_argument("--dir", default=None, help="lanes folder (default: ../<repo>-lanes)")
         if name == "clean":
             item.add_argument("--force", action="store_true")
+        if name == "status":
+            item.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
     return globals()["cmd_" + args.command](args)
 
