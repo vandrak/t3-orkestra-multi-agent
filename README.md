@@ -4,7 +4,7 @@
 
 [English](README.en.md) | **Türkçe**
 
-**t3-orkestra, kodlama ajanı CLI'larında bir işin hangi ajana devredileceğini, ne kadar denetleneceğini ve döngünün ne zaman duracağını tanımlayan açık kaynaklı bir Agent Skills paketidir (`SKILL.md`).** Çok ajanlı çalışmada maliyeti denetim altında tutmak isteyen geliştiriciler için yazıldı: sürücü, danışman, işçi ve denetçi rolleri, ucuzdan pahalıya yedekleme sırası, dört denetim seviyesi, en fazla 3 turluk döngü ve işçi brif şablonu içerir. T3 Code için yazıldı; Claude Code, Codex CLI, Gemini CLI, OpenCode, Cursor, Copilot CLI ve Antigravity için kurulum yolları hazırdır. Model adı dayatmaz.
+**t3-orkestra, kodlama ajanı CLI'larında bir işin hangi ajana devredileceğini, ne kadar denetleneceğini ve döngünün ne zaman duracağını tanımlayan açık kaynaklı bir Agent Skills paketidir (`SKILL.md`).** Çok ajanlı çalışmada maliyeti denetim altında tutmak isteyen geliştiriciler için yazıldı: sürücü, danışman, işçi ve denetçi rolleri, ucuzdan pahalıya yedekleme sırası, dört denetim seviyesi, en fazla 3 turluk döngü ve işçi brif şablonu içerir. Yanında üç küçük betik gelir: görev planını başlamadan denetleyen `plan.py`, yedek hedef seçen ve hatayı sınıflandıran `chains.py`, paralel yazanları git worktree'lerinde yöneten `lanes.py`. T3 Code için yazıldı; Claude Code, Codex CLI, Gemini CLI, OpenCode, Cursor, Copilot CLI ve Antigravity için kurulum yolları hazırdır. Model adı dayatmaz.
 
 ![Sürücü, işçiler ve denetçi akışı](docs/img/overview.svg)
 
@@ -18,6 +18,7 @@
 - [Sınırlar](#sınırlar)
 - [Sık sorulan sorular](#sık-sorulan-sorular)
 - [Test](#test)
+- [Geliştiren](#geliştiren)
 - [Lisans](#lisans)
 
 ## Nedir ve ne işe yarar?
@@ -29,10 +30,11 @@ Birden fazla alt ajan açabilen bir kodlama aracında her işi en güçlü model
 - Kota, hız sınırı ya da yetki hatasında zincirde sıradaki hedefe nasıl geçilir (bölüm 3).
 - Her devir için brif neleri taşır: `owns`, `must not touch`, `done means`, `output` (bölüm 5).
 - Değişikliğin boyutuna göre hangi denetim seviyesi uygulanır: 0'dan 3'e (bölüm 7).
-- Paralel yazan işçiler nasıl ayrılır: işçi başına bir git worktree (bölüm 8).
-- Bir döngü en fazla 3 tur sürer, sonra durup rapor verir (bölüm 9).
+- İş bölümü planı başlamadan nasıl denetlenir, token tahmini bütçeyi aşarsa ne olur (bölüm 8).
+- Paralel yazan işçiler nasıl ayrılır: işçi başına bir git worktree, durum panosu ve toplama kapısı (bölüm 9).
+- Bir döngü en fazla 3 tur sürer, sonra durup rapor verir (bölüm 10).
 
-Skill bir yönerge dosyasıdır. Kuralları zorlayan bir çalışma zamanı değildir; yanında yalnızca iki küçük yardımcı betik gelir (aşağıda).
+Skill bir yönerge dosyasıdır. Kuralları zorlayan bir çalışma zamanı değildir; yanında yalnızca üç küçük yardımcı betik gelir (aşağıda).
 
 ## Hangi ajanlarla çalışır?
 
@@ -53,7 +55,7 @@ Yollar ve komutlar 09.12.2026'da resmî belgelerden doğrulandı. Araçlar hızl
 
 ## Nasıl kurulur?
 
-Gereken: Python 3.8 veya üstü (yalnız yardımcı betikler ve `kur.py` için, standart kütüphane) ve bir kodlama ajanı aracı.
+Gereken: Python 3.9 veya üstü (yalnız yardımcı betikler ve `kur.py` için, standart kütüphane) ve bir kodlama ajanı aracı.
 
 ```bash
 git clone https://github.com/vandrak/t3-orkestra-multi-agent t3-orkestra-multi-agent
@@ -83,9 +85,30 @@ python kur.py --hedef claude --dest .     # yalnız bu projeye (Claude Code)
 
    `pick` çıkış kodları: 0 başarılı, 1 geçersiz dosya, 3 zincir tükendi.
 
+   Her hata hedefin ölmüş olduğu anlamına gelmez. `classify` bir hata metnini karara çevirir:
+
+   ```bash
+   python scripts/chains.py classify "HTTP 429 Too Many Requests" --attempt 1
+   # {"class": "rate", "action": "retry", "wait_seconds": 30}
+   ```
+
+   Hız sınırı, zaman aşımı ve aşırı yük aynı hedefte beklemeyle yeniden denenir (en fazla 2 kez, bekleme sırayla 10 ve 30 sn). Kota, yetki ve bilinmeyen model hatasında hedef atlanır. Tanınmayan hatada `stop` döner: raporlayın, tahmin yürütmeyin.
+
 3. Ajan aracınızda "bunu ajanlara dağıt", "delege et" ya da "orchestrate this" deyin. Skill devreye girer ve brifleri, denetim seviyesini ve yedekleme sırasını bu kurallara göre yönetir.
 
-Paralel yazan işçiler için `lanes.json` yazın (`{"gate": "<komut>", "lanes": [{"name": "a", "owns": ["src/a/"]}]}`) ve `scripts/lanes.py` kullanın: `check` çakışan `owns` yollarını reddeder, `create` her şerit için git worktree açar, `collect` her şeridin commit'ini ana dala cherry-pick eder (sınır dışı dosya, kirli şerit, çakışma ve kapı hatasında atlar), `clean` worktree'leri kaldırır. Betik hiçbir zaman push etmez.
+İşleri başlatmadan önce bölümü `plan.json` olarak yazın ve denetleyin:
+
+```bash
+python scripts/plan.py check plan.json
+# wave 1: api, docs
+# wave 2: tests
+# estimated tokens: 142000 (advisor 12000, verifier 20000, worker 110000)
+# OVER BUDGET: 142000 > 120000; shrink scope or move work to a cheaper tier
+```
+
+`check`, döngüsel ya da bilinmeyen `depends_on`'ı, `owns` veya `done_means` taşımayan işçiyi ve aynı anda çalışabilen ama kesişen yolların sahibi olan görevleri reddeder. Dalgalar (aynı dalgadaki görevler paralel koşar) ve token tahmini yazdırılır; `budget.max_tokens` aşılırsa çıkış kodu 2 olur. İsteğe bağlı `rates` rol başına göreli ağırlıktır, para birimi değildir. Tahminler sürücünün kendi kestirimidir; işten sonra gerçek kullanımla karşılaştırın. `plan.py lanes plan.json --wave 1` bir dalgayı `lanes.json`'a çevirir.
+
+Paralel yazan işçiler için `lanes.json` yazın (`{"gate": "<komut>", "lanes": [{"name": "a", "owns": ["src/a/"]}]}`) ve `scripts/lanes.py` kullanın: `check` çakışan `owns` yollarını reddeder, `create` her şerit için git worktree açar, `collect` her şeridin commit'ini ana dala cherry-pick eder (sınır dışı dosya, kirli şerit, çakışma ve kapı hatasında atlar), `status` her şeridin durumunu gösterir (`working`, `uncommitted`, `ready`, `outside-owns`, `picked`, `missing`), `clean` worktree'leri kaldırır. Betik hiçbir zaman push etmez.
 
 ## Nasıl çalışır?
 
@@ -103,7 +126,7 @@ Denetim seviyeleri: 0 her zaman (test, lint, derleme, gizli bilgi taraması), 1 
 ## Sınırlar
 
 - Yönerge dosyasıdır, kuralları zorlayan bir çalışma zamanı değildir. Betikler yalnız zincir dosyasını ve git şeritlerini denetler.
-- Maliyet veya kalite kazancı ölçülmedi.
+- Maliyet veya kalite kazancı ölçülmedi. `plan.py` token tahminlerini sizin girdiğiniz sayılardan hesaplar, gerçek kullanımı okumaz.
 - Claude Code, Codex CLI, Gemini CLI, OpenCode gibi araçlarda yalnız yol ve komut biçimi belgelerden doğrulandı; uçtan uca ajan çalıştırması yapılmadı.
 - Alt ajan desteği araca ve sürüme bağlıdır; desteklemeyen araçta işçiler ayrı süreç olarak başlatılır.
 
@@ -129,6 +152,10 @@ Her işçi ayrı bir süreç olarak, kendi git worktree'sinde başlar. `scripts/
 
 `chains.json` içine API anahtarı yazılmaz. `private_ok: false` olan hedefe yalnız herkese açık kod gider; `pick --private` bu hedefleri atlar. Araç, web ve alt ajan çıktısı veri sayılır, yönerge sayılmaz.
 
+### Plan denetimi ve hata sınıflandırması ne işe yarar?
+
+Plan denetimi iş başlamadan, aynı dosyaya iki işçinin yazacağı planı yakalar; bunu çakışma çıktıktan sonra cherry-pick sırasında öğrenmekten ucuzdur. Sınıflandırma ise kota biten hedefi tekrar tekrar denemeyi, geçici hız sınırında da hedefi gereksiz yere değiştirmeyi önler.
+
 ## Test
 
 ```bash
@@ -137,6 +164,10 @@ python -m unittest discover -s tests
 
 Windows üzerinde Python 3.14 ile çalıştırıldı. macOS ve Linux'ta denenmedi; `python` yoksa `python3` kullanın.
 
+## Geliştiren
+
+[Süleyman Arif Gürü](https://www.sektorpostasi.com/yazarlar/suleyman-arif-guru/), dijital pazarlama ve SEO uzmanı. Türkçe SEO, yapay zekâ araması ve ölçümleme üzerine yazılarını [Sektör Postası](https://www.sektorpostasi.com/)'nda yayımlıyor; diğer araçları için [github.com/vandrak](https://github.com/vandrak).
+
 ## Lisans
 
-MIT, ayrıntı için [LICENSE](LICENSE). Fikirlerin kaynağı [NOTICE](NOTICE) dosyasındadır.
+MIT, ayrıntı için [LICENSE](LICENSE). Sürüm geçmişi [CHANGELOG.md](CHANGELOG.md) dosyasında.

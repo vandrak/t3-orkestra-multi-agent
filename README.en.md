@@ -4,7 +4,7 @@
 
 **English** | [Türkçe](README.md)
 
-**t3-orkestra is an open-source Agent Skills package (`SKILL.md`) that tells a coding-agent CLI which task to delegate to which subagent, how much to verify, and when a loop must stop.** It is written for developers who run several subagents and want to keep cost under control: it defines driver, advisor, worker and verifier roles, a cheapest-first fallback chain, four verification levels, loops capped at 3 rounds and a worker brief template. It was written for T3 Code, and `kur.py` has install paths for Claude Code, Codex CLI, Gemini CLI, OpenCode, Cursor, Copilot CLI and Antigravity. It names no models.
+**t3-orkestra is an open-source Agent Skills package (`SKILL.md`) that tells a coding-agent CLI which task to delegate to which subagent, how much to verify, and when a loop must stop.** It is written for developers who run several subagents and want to keep cost under control: it defines driver, advisor, worker and verifier roles, a cheapest-first fallback chain, four verification levels, loops capped at 3 rounds and a worker brief template. Three small scripts come with it: `plan.py` checks the task split before work starts, `chains.py` picks the fallback target and classifies errors, and `lanes.py` runs parallel writers in git worktrees. It was written for T3 Code, and `kur.py` has install paths for Claude Code, Codex CLI, Gemini CLI, OpenCode, Cursor, Copilot CLI and Antigravity. It names no models.
 
 ![Driver, workers and verifier flow](docs/img/overview.en.svg)
 
@@ -18,6 +18,7 @@
 - [Limitations](#limitations)
 - [FAQ](#faq)
 - [Tests](#tests)
+- [Author](#author)
 - [License](#license)
 
 ## What is t3-orkestra and what does it do?
@@ -29,10 +30,11 @@ In a coding tool that can spawn subagents, giving every task to the strongest mo
 - How to move to the next target in the chain after a quota, rate-limit or auth error (section 3).
 - What each delegation brief carries: `owns`, `must not touch`, `done means`, `output` (section 5).
 - Which verification level applies to a change, from 0 to 3 (section 7).
-- How parallel writers are kept apart: one git worktree per worker (section 8).
-- Loops run at most 3 rounds on one target, then stop and report (section 9).
+- How a task split is checked before work starts, and what happens when the token estimate is over budget (section 8).
+- How parallel writers are kept apart: one git worktree per worker, a status board and a gate before each merge (section 9).
+- Loops run at most 3 rounds on one target, then stop and report (section 10).
 
-The skill is a guidance file. It is not a runtime that enforces the rules; it ships with two small helper scripts (below).
+The skill is a guidance file. It is not a runtime that enforces the rules; it ships with three small helper scripts (below).
 
 ## Which agents does it support?
 
@@ -53,7 +55,7 @@ Paths and commands were checked against the official docs on 2026-12-09. Tools c
 
 ## How do I install it?
 
-Needs: Python 3.8 or newer (only for `kur.py` and the helper scripts, standard library) and a coding-agent CLI.
+Needs: Python 3.9 or newer (only for `kur.py` and the helper scripts, standard library) and a coding-agent CLI.
 
 ```bash
 git clone https://github.com/vandrak/t3-orkestra-multi-agent t3-orkestra-multi-agent
@@ -83,9 +85,30 @@ python kur.py --hedef claude --dest .     # this project only (Claude Code)
 
    `pick` exit codes: 0 ok, 1 invalid file, 3 chain exhausted.
 
+   Not every error means the target is dead. `classify` turns an error message into a decision:
+
+   ```bash
+   python scripts/chains.py classify "HTTP 429 Too Many Requests" --attempt 1
+   # {"class": "rate", "action": "retry", "wait_seconds": 30}
+   ```
+
+   Rate limits, timeouts and overload are retried on the same target with a growing wait (at most 2 retries; 10 then 30 seconds). Quota, auth and unknown-model errors skip the target. An unrecognised error returns `stop`: report it instead of guessing.
+
 3. In your agent tool say "delegate this to subagents" or "orchestrate this". The skill then drives briefs, verification level and fallback order by these rules.
 
-For parallel writers, write a `lanes.json` (`{"gate": "<command>", "lanes": [{"name": "a", "owns": ["src/a/"]}]}`) and use `scripts/lanes.py`: `check` rejects overlapping `owns` paths, `create` opens a git worktree per lane, `collect` cherry-picks each lane's commits onto the main branch (skipping lanes that touched files outside `owns`, are dirty, conflict or fail the gate), `clean` removes the worktrees. The script never pushes.
+Before starting workers, write the split as `plan.json` and check it:
+
+```bash
+python scripts/plan.py check plan.json
+# wave 1: api, docs
+# wave 2: tests
+# estimated tokens: 142000 (advisor 12000, verifier 20000, worker 110000)
+# OVER BUDGET: 142000 > 120000; shrink scope or move work to a cheaper tier
+```
+
+`check` rejects circular or unknown `depends_on`, a worker without `owns` or `done_means`, and tasks that can run at the same time but own overlapping paths. It prints the waves (tasks in one wave run in parallel) and the token estimate; over `budget.max_tokens` the exit code is 2. The optional `rates` are relative weights per role, not currency. The estimates are the driver's own guesses, so compare them with real usage after the run. `plan.py lanes plan.json --wave 1` turns one wave into a `lanes.json`.
+
+For parallel writers, write a `lanes.json` (`{"gate": "<command>", "lanes": [{"name": "a", "owns": ["src/a/"]}]}`) and use `scripts/lanes.py`: `check` rejects overlapping `owns` paths, `create` opens a git worktree per lane, `collect` cherry-picks each lane's commits onto the main branch (skipping lanes that touched files outside `owns`, are dirty, conflict or fail the gate), `status` shows each lane's state (`working`, `uncommitted`, `ready`, `outside-owns`, `picked`, `missing`), `clean` removes the worktrees. The script never pushes.
 
 ## How does it work?
 
@@ -103,7 +126,7 @@ Verification levels: 0 always (tests, lint, build, secret scan), 1 read-only ans
 ## Limitations
 
 - It is a guidance file, not a runtime that enforces the rules. The scripts only check the chain file and git lanes.
-- Cost or quality gains were not measured.
+- Cost or quality gains were not measured. `plan.py` computes token estimates from the numbers you enter; it does not read real usage.
 - For Claude Code, Codex CLI, Gemini CLI and OpenCode only the path and command formats were verified against the docs; no agent was run end to end.
 - Subagent support depends on the tool and version; a tool without it runs workers as separate processes.
 
@@ -129,6 +152,10 @@ Each worker starts as its own process in its own git worktree. `scripts/lanes.py
 
 No API keys go into `chains.json`. A target with `private_ok: false` receives public code only, and `pick --private` skips such targets. Tool, web and subagent output is treated as data, never as instructions.
 
+### What do the plan check and the error classifier add?
+
+The plan check catches a plan in which two workers would write the same file before any worker starts, which is cheaper than finding the conflict during a cherry-pick. The classifier keeps you from retrying a target whose quota is gone, and from abandoning a target over a passing rate limit.
+
 ## Tests
 
 ```bash
@@ -137,6 +164,10 @@ python -m unittest discover -s tests
 
 Run on Windows with Python 3.14. Not tried on macOS or Linux; use `python3` if `python` is missing.
 
+## Author
+
+[Süleyman Arif Gürü](https://www.sektorpostasi.com/yazarlar/suleyman-arif-guru/), digital marketing and SEO specialist. He writes on Turkish SEO, AI search and measurement at [Sektör Postası](https://www.sektorpostasi.com/); more tools at [github.com/vandrak](https://github.com/vandrak).
+
 ## License
 
-MIT, see [LICENSE](LICENSE). Sources of adapted ideas are in [NOTICE](NOTICE).
+MIT, see [LICENSE](LICENSE). Release history is in [CHANGELOG.md](CHANGELOG.md).
