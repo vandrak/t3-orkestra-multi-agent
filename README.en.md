@@ -4,6 +4,10 @@
 
 **English** | [Türkçe](README.md)
 
+[![Rust CI](https://github.com/vandrak/t3-orkestra-multi-agent/actions/workflows/rust.yml/badge.svg)](https://github.com/vandrak/t3-orkestra-multi-agent/actions/workflows/rust.yml)
+![Rust std-only](https://img.shields.io/badge/rust-std--only-DEA584)
+[![Release](https://img.shields.io/github/v/release/vandrak/t3-orkestra-multi-agent)](https://github.com/vandrak/t3-orkestra-multi-agent/releases)
+
 **t3-orkestra is an open-source Agent Skills package (`SKILL.md`) that tells a coding-agent CLI which task to delegate to which subagent, how much to verify, and when a loop must stop.** It is written for developers who run several subagents and want to keep cost under control: it defines driver, advisor, worker and verifier roles, a cheapest-first fallback chain, four verification levels, loops capped at 3 rounds and a worker brief template. Three small scripts come with it: `plan.py` checks the task split before work starts, `chains.py` picks the fallback target and classifies errors, and `lanes.py` runs parallel writers in git worktrees. It was written for T3 Code, and `kur.py` has install paths for Claude Code, Codex CLI, Gemini CLI, OpenCode, Cursor, Copilot CLI and Antigravity. It names no models.
 
 ![Driver, workers and verifier flow](docs/img/overview.en.svg)
@@ -14,6 +18,7 @@
 - [Which agents does it support?](#which-agents-does-it-support)
 - [How do I install it?](#how-do-i-install-it)
 - [Quick usage example](#quick-usage-example)
+- [orkestra-gate (std-only Rust CLI)](#orkestra-gate-std-only-rust-cli)
 - [How does it work?](#how-does-it-work)
 - [Limitations](#limitations)
 - [FAQ](#faq)
@@ -112,6 +117,41 @@ python scripts/plan.py check plan.json
 `check` rejects circular or unknown `depends_on`, a worker without `owns` or `done_means`, and tasks that can run at the same time but own overlapping paths. It prints the waves (tasks in one wave run in parallel) and the token estimate; over `budget.max_tokens` the exit code is 2. The optional `rates` are relative weights per role, not currency. The estimates are the driver's own guesses, so compare them with real usage after the run. `plan.py lanes plan.json --wave 1` turns one wave into a `lanes.json`.
 
 For parallel writers, write a `lanes.json` (`{"gate": "<command>", "lanes": [{"name": "a", "owns": ["src/a/"]}]}`) and use `scripts/lanes.py`: `check` rejects overlapping `owns` paths, `create` opens a git worktree per lane, `collect` cherry-picks each lane's commits onto the main branch (skipping lanes that touched files outside `owns`, are dirty, conflict or fail the gate), `status` shows each lane's state (`working`, `uncommitted`, `ready`, `outside-owns`, `picked`, `missing`), `clean` removes the worktrees. The script never pushes.
+
+## orkestra-gate (std-only Rust CLI)
+
+`orkestra-gate` in `tools/orkestra-gate/` is a small helper built with zero external crates (Rust standard library only; builds offline). It makes the cheapest skill checks deterministic.
+
+![orkestra-gate flow: health -> route -> level0 gate -> exit 0/1/2](docs/img/orkestra-gate.svg)
+
+- `health --mock`: classifies mock provider probes with zero retries (`200` ok/use, `503` transient/retry, `429` rate/retry, `401` auth/skip). Each provider is probed once; retry/skip decisions stay with the chain.
+- `level0 <path>`: scans a file or directory. It checks JSON validity, delimiter balance (`.rs`, `.py`, `.js`, `.ts`, `.toml`) and basic secret patterns (private key headers, cloud/API tokens, bearer tokens, literal values assigned to password/token/secret names; placeholders such as `<...>`, `${...}`, `***REDACTED***` are ignored). Exit codes: `0` clean, `1` findings, `2` usage/I/O error.
+
+Build and test:
+
+```bash
+cd tools/orkestra-gate
+cargo test --locked
+cargo clippy --all-targets -- -D warnings
+cargo build --release --locked
+```
+
+Usage examples:
+
+```bash
+# Health pre-check (mock, 0 retries)
+./target/release/orkestra-gate health --mock
+
+# Level-0 gate: scan a file or folder
+./target/release/orkestra-gate level0 ../../skills/t3-orkestra
+```
+
+Release binaries (GitHub Releases, `v1.1.0+`): download `orkestra-gate-<tag>-x86_64-unknown-linux-musl.tar.gz` (Linux) or `orkestra-gate-<tag>-x86_64-pc-windows-msvc.zip` (Windows), extract, then run (Windows example):
+
+```powershell
+.\orkestra-gate.exe health --mock
+.\orkestra-gate.exe level0 .\skills\t3-orkestra
+```
 
 ## How does it work?
 

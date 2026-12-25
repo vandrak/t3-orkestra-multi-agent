@@ -4,6 +4,10 @@
 
 [English](README.en.md) | **Türkçe**
 
+[![Rust CI](https://github.com/vandrak/t3-orkestra-multi-agent/actions/workflows/rust.yml/badge.svg)](https://github.com/vandrak/t3-orkestra-multi-agent/actions/workflows/rust.yml)
+![Rust std-only](https://img.shields.io/badge/rust-std--only-DEA584)
+[![Release](https://img.shields.io/github/v/release/vandrak/t3-orkestra-multi-agent)](https://github.com/vandrak/t3-orkestra-multi-agent/releases)
+
 **t3-orkestra, kodlama ajanı CLI'larında bir işin hangi ajana devredileceğini, ne kadar denetleneceğini ve döngünün ne zaman duracağını tanımlayan açık kaynaklı bir Agent Skills paketidir (`SKILL.md`).** Çok ajanlı çalışmada maliyeti denetim altında tutmak isteyen geliştiriciler için yazıldı: sürücü, danışman, işçi ve denetçi rolleri, ucuzdan pahalıya yedekleme sırası, dört denetim seviyesi, en fazla 3 turluk döngü ve işçi brif şablonu içerir. Yanında üç küçük betik gelir: görev planını başlamadan denetleyen `plan.py`, yedek hedef seçen ve hatayı sınıflandıran `chains.py`, paralel yazanları git worktree'lerinde yöneten `lanes.py`. T3 Code için yazıldı; Claude Code, Codex CLI, Gemini CLI, OpenCode, Cursor, Copilot CLI ve Antigravity için kurulum yolları hazırdır. Model adı dayatmaz.
 
 ![Sürücü, işçiler ve denetçi akışı](docs/img/overview.svg)
@@ -14,6 +18,7 @@
 - [Hangi ajanlarla çalışır?](#hangi-ajanlarla-çalışır)
 - [Nasıl kurulur?](#nasıl-kurulur)
 - [Kısa kullanım örneği](#kısa-kullanım-örneği)
+- [orkestra-gate (saf std Rust CLI)](#orkestra-gate-saf-std-rust-cli)
 - [Nasıl çalışır?](#nasıl-çalışır)
 - [Sınırlar](#sınırlar)
 - [Sık sorulan sorular](#sık-sorulan-sorular)
@@ -112,6 +117,41 @@ python scripts/plan.py check plan.json
 `check`, döngüsel ya da bilinmeyen `depends_on`'ı, `owns` veya `done_means` taşımayan işçiyi ve aynı anda çalışabilen ama kesişen yolların sahibi olan görevleri reddeder. Dalgalar (aynı dalgadaki görevler paralel koşar) ve token tahmini yazdırılır; `budget.max_tokens` aşılırsa çıkış kodu 2 olur. İsteğe bağlı `rates` rol başına göreli ağırlıktır, para birimi değildir. Tahminler sürücünün kendi kestirimidir; işten sonra gerçek kullanımla karşılaştırın. `plan.py lanes plan.json --wave 1` bir dalgayı `lanes.json`'a çevirir.
 
 Paralel yazan işçiler için `lanes.json` yazın (`{"gate": "<komut>", "lanes": [{"name": "a", "owns": ["src/a/"]}]}`) ve `scripts/lanes.py` kullanın: `check` çakışan `owns` yollarını reddeder, `create` her şerit için git worktree açar, `collect` her şeridin commit'ini ana dala cherry-pick eder (sınır dışı dosya, kirli şerit, çakışma ve kapı hatasında atlar), `status` her şeridin durumunu gösterir (`working`, `uncommitted`, `ready`, `outside-owns`, `picked`, `missing`), `clean` worktree'leri kaldırır. Betik hiçbir zaman push etmez.
+
+## orkestra-gate (saf std Rust CLI)
+
+`tools/orkestra-gate/` içindeki `orkestra-gate`, sıfır harici crate ile derlenen küçük bir yardımcıdır (yalnızca Rust standart kütüphanesi; çevrimdışı derlenir). Skill'in en ucuz kontrollerini belirleyici (deterministic) hale getirir.
+
+![orkestra-gate akışı: health -> route -> level0 gate -> exit 0/1/2](docs/img/orkestra-gate.svg)
+
+- `health --mock`: örnek sağlayıcı yoklamalarını 0 tekrarla sınıflandırır (`200` ok/use, `503` transient/retry, `429` rate/retry, `401` auth/skip). Her sağlayıcı bir kez yoklanır; yeniden deneme kararı zincire bırakılır.
+- `level0 <path>`: dosya veya klasörü tarar. JSON geçerliliği, ayraç dengesi (`.rs`, `.py`, `.js`, `.ts`, `.toml`) ve temel sır desenlerini (özel anahtar başlığı, bulut/API belirteci, bearer belirteci, parola/token/secret adına atanmış hazır değer; `<...>`, `${...}`, `***REDACTED***` gibi yer tutucular yok sayılır) denetler. Çıkış kodu: `0` temiz, `1` bulgu var, `2` kullanım/G/Ç hatası.
+
+Derleme ve test:
+
+```bash
+cd tools/orkestra-gate
+cargo test --locked
+cargo clippy --all-targets -- -D warnings
+cargo build --release --locked
+```
+
+Kullanım örnekleri:
+
+```bash
+# Sağlık ön-kontrolü (mock, 0 retry)
+./target/release/orkestra-gate health --mock
+
+# Seviye-0 kapı: dosya veya klasör tara
+./target/release/orkestra-gate level0 ../../skills/t3-orkestra
+```
+
+Release binary (GitHub Releases, `v1.1.0+`): Linux için `orkestra-gate-<tag>-x86_64-unknown-linux-musl.tar.gz`, Windows için `orkestra-gate-<tag>-x86_64-pc-windows-msvc.zip` arşivini indirin, açın ve ikiliyi çalıştırın (Windows örneği):
+
+```powershell
+.\orkestra-gate.exe health --mock
+.\orkestra-gate.exe level0 .\skills\t3-orkestra
+```
 
 ## Nasıl çalışır?
 

@@ -467,7 +467,7 @@ fn check_delimiters(lang: Lang, text: &str) -> Option<(usize, usize, String)> {
                             c.bump();
                         }
                         let mut end = vec![b'"'];
-                        end.extend(std::iter::repeat(b'#').take(hashes));
+                        end.extend(std::iter::repeat_n(b'#', hashes));
                         if let Some(e) = c.skip_until(&end, line, col, "raw string") {
                             return Some(e);
                         }
