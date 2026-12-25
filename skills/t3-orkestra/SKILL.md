@@ -2,7 +2,7 @@
 name: t3-orkestra
 description: "Cost-aware multi-agent orchestration for any coding-agent CLI: planner and executor layers, when to delegate, which tier gets the task, how much to verify, how to run long jobs and when to stop a loop. Written for T3 Code; works in Claude Code, Codex CLI, Gemini CLI, OpenCode, Cursor, Copilot CLI, Antigravity. Triggers: orchestrate this, delegate to subagents, run these in parallel, which model should do this, bunu ajanlara dağıt, orkestra kur, delege et."
 metadata:
-  version: "1.0.0"
+  version: "1.1.0"
 ---
 
 # Cost-aware agent orchestration
@@ -128,3 +128,11 @@ Writers never share a working tree unless their files are provably disjoint.
 
 If an error memory is installed (a solution network or handoff error memory), search it with the error text first. Do not repeat a fix the record marks as failed. Save a lasting fix with its signature (example: `subagent|timeout|stall`); without a memory, summarize the fix for the user.
 After a stall or timeout, follow section 6. If a fix did not hold, record the alternative that did, so the next session does not retry the first one.
+
+## 13. Health pre-check and Level-0 gate (v1.1)
+
+The optional helper CLI in `tools/orkestra-gate/` (Rust, standard library only, builds offline) makes the cheapest checks deterministic:
+
+- `orkestra-gate health --mock` classifies mock provider probes with zero retries: `200` is `ok`/`use`, `503` is `transient`/`retry`, `429` is `rate`/`retry`, `401` is `auth`/`skip`. Each provider is probed once; the pre-check itself never repeats a probe, and the retry or skip decision stays with the chain in section 3.
+- `orkestra-gate level0 <path>` is the level-0 check of section 7: it validates JSON files, checks delimiter balance for common source files (`.rs`, `.py`, `.js`, `.ts`, `.toml`) and scans for simple secret patterns (private key headers, cloud and API tokens, bearer tokens, literal values assigned to password/token/secret keys; placeholders such as `<...>`, `${...}`, `***REDACTED***` are ignored). Findings print as `FINDING path:line:col [rule] message`; exit code is `0` clean, `1` with findings, `2` on usage or I/O error.
+- Build and test with `cargo test` and `cargo build --release` inside `tools/orkestra-gate/`.

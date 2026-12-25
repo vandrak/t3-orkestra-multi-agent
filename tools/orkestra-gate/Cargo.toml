@@ -1,0 +1,16 @@
+[package]
+name = "orkestra-gate"
+version = "1.1.0"
+edition = "2021"
+description = "Deterministic provider health pre-check and Level-0 gate for the t3-orkestra skill (std only)"
+license = "MIT"
+
+[[bin]]
+name = "orkestra-gate"
+path = "src/main.rs"
+
+[dependencies]
+
+[profile.release]
+opt-level = "s"
+strip = true

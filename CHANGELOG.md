@@ -2,6 +2,13 @@
 
 Biçim [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) düzenindedir. / Format follows Keep a Changelog.
 
+## [1.1.0] - Taslak / Draft (Unreleased)
+
+### Eklendi / Added
+- `tools/orkestra-gate/` (yeni / new): saf `std` Rust (sıfır harici crate, çevrimdışı derlenir) CLI. `orkestra-gate health --mock` sağlayıcı sağlık ön-kontrolünü 0 tekrarla sınıflandırır (`200` ok/use, `503` transient/retry, `429` rate/retry, `401` auth/skip); `orkestra-gate level0 <path>` JSON geçerliliği, ayraç dengesi ve basit sır desenlerini tarar, temizde `0`, bulguda `1`, kullanım/GÇ hatasında `2` döner. / Zero-retry health classification and deterministic Level-0 gate.
+- `skills/t3-orkestra/SKILL.md` (v1.1.0): bölüm 13 — sağlık ön-kontrolü ve Seviye-0 kapı CLI'ı. / Section 13 describes the helper CLI.
+- Testler: `cargo test` (`tools/orkestra-gate/`, 15 test). / 15 gate tests.
+
 ## [1.0.0] - 2026-12-10
 
 İlk açık sürüm. / First public release.
