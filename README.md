@@ -7,8 +7,9 @@
 [![Rust CI](https://github.com/vandrak/t3-orkestra-multi-agent/actions/workflows/rust.yml/badge.svg)](https://github.com/vandrak/t3-orkestra-multi-agent/actions/workflows/rust.yml)
 ![Rust std-only](https://img.shields.io/badge/rust-std--only-DEA584)
 [![Release](https://img.shields.io/github/v/release/vandrak/t3-orkestra-multi-agent)](https://github.com/vandrak/t3-orkestra-multi-agent/releases)
+![Python optional](https://img.shields.io/badge/python-optional%20helper-3776AB)
 
-**t3-orkestra, kodlama ajanı CLI'larında bir işin hangi ajana devredileceğini, ne kadar denetleneceğini ve döngünün ne zaman duracağını tanımlayan açık kaynaklı bir Agent Skills paketidir (`SKILL.md`).** Çok ajanlı çalışmada maliyeti denetim altında tutmak isteyen geliştiriciler için yazıldı: sürücü, danışman, işçi ve denetçi rolleri, ucuzdan pahalıya yedekleme sırası, dört denetim seviyesi, en fazla 3 turluk döngü ve işçi brif şablonu içerir. Yanında üç küçük betik gelir: görev planını başlamadan denetleyen `plan.py`, yedek hedef seçen ve hatayı sınıflandıran `chains.py`, paralel yazanları git worktree'lerinde yöneten `lanes.py`. T3 Code için yazıldı; Claude Code, Codex CLI, Gemini CLI, OpenCode, Cursor, Copilot CLI ve Antigravity için kurulum yolları hazırdır. Model adı dayatmaz.
+**t3-orkestra, kodlama ajanı CLI'larında bir işin hangi ajana devredileceğini, ne kadar denetleneceğini ve döngünün ne zaman duracağını tanımlayan açık kaynaklı bir Agent Skills paketidir (`SKILL.md`).** Çok ajanlı çalışmada maliyeti denetim altında tutmak isteyen geliştiriciler için yazıldı: sürücü, danışman, işçi ve denetçi rolleri, ucuzdan pahalıya yedekleme sırası, dört denetim seviyesi, en fazla 3 turluk döngü ve işçi brif şablonu içerir. Birincil yardımcı CLI, sıfır harici crate ile derlenen saf `std` Rust ikilisi **`orkestra-gate`**'tir (statik v1.1.0 Release ikilileri). İsteğe bağlı Python 3.9+ betikleri (`plan.py`, `chains.py`, `lanes.py` ve kopyalama yardımcısı `kur.py`) standart kütüphaneyle çalışan ikincil yardımcılardır. T3 Code için yazıldı; Claude Code, Codex CLI, Gemini CLI, OpenCode, Cursor, Copilot CLI ve Antigravity için kurulum yolları hazırdır. Model adı dayatmaz.
 
 ![Sürücü, işçiler ve denetçi akışı](docs/img/overview.svg)
 
@@ -16,7 +17,7 @@
 
 - [Nedir ve ne işe yarar?](#nedir-ve-ne-işe-yarar)
 - [Hangi ajanlarla çalışır?](#hangi-ajanlarla-çalışır)
-- [Nasıl kurulur?](#nasıl-kurulur)
+- [Hızlı kurulum: Rust birincil (v1.1.0)](#hızlı-kurulum-rust-birincil-v110)
 - [Kısa kullanım örneği](#kısa-kullanım-örneği)
 - [orkestra-gate (saf std Rust CLI)](#orkestra-gate-saf-std-rust-cli)
 - [Nasıl çalışır?](#nasıl-çalışır)
@@ -43,7 +44,7 @@ Skill bir yönerge dosyasıdır. Kuralları zorlayan bir çalışma zamanı değ
 
 ## Hangi ajanlarla çalışır?
 
-Skill, `SKILL.md` biçimini okuyan araçlarda kullanılır. `kur.py` aşağıdaki hedefler için kurulum yolunu bilir:
+Skill, `SKILL.md` biçimini okuyan araçlarda kullanılır. İsteğe bağlı Python kopyalama yardımcısı `kur.py` aşağıdaki hedefler için kurulum yolunu bilir (asıl kurulum elle kopyalamayla da yapılır):
 
 | Araç | Skill yolu (proje / kullanıcı) | Alt ajan | Alt ajan yoksa (`spawn: cli`) |
 |---|---|---|---|
@@ -58,25 +59,68 @@ Skill, `SKILL.md` biçimini okuyan araçlarda kullanılır. `kur.py` aşağıdak
 
 Yollar ve komutlar 09.12.2026'da resmî belgelerden doğrulandı. Araçlar hızlı değiştiği için kendi aracınızın belgesi esastır. Alt ajan kavramı olmayan araçta her işçi ayrı bir süreç olarak, kendi git worktree'sinde başlatılır (`scripts/lanes.py`).
 
-## Nasıl kurulur?
+## Hızlı kurulum: Rust birincil (v1.1.0)
 
-Gereken: Python 3.9 veya üstü (yalnız yardımcı betikler ve `kur.py` için, standart kütüphane) ve bir kodlama ajanı aracı.
+Birincil yardımcı CLI, `tools/orkestra-gate/` altındaki saf `std` Rust ikilisi **`orkestra-gate`**'tir (sıfır harici crate, çevrimdışı derlenir; v1.1.0 statik Release ikilileri). Skill klasörünü kopyalamak ve `orkestra-gate`'i çalıştırmak Python gerektirmez.
+
+### 1. `orkestra-gate` ikilisini indir veya derle
+
+```bash
+# Linux x86_64 (statik musl) — v1.1.0 Release
+base=https://github.com/vandrak/t3-orkestra-multi-agent/releases/download/v1.1.0
+curl -LO "$base/orkestra-gate-v1.1.0-x86_64-unknown-linux-musl.tar.gz"
+curl -LO "$base/SHA256SUMS.txt"
+sha256sum -c SHA256SUMS.txt --ignore-missing
+tar -xzf orkestra-gate-v1.1.0-x86_64-unknown-linux-musl.tar.gz
+./orkestra-gate-v1.1.0-x86_64-unknown-linux-musl/orkestra-gate health --mock
+```
+
+```powershell
+# Windows x86_64 (+crt-static) — v1.1.0 Release
+$base = "https://github.com/vandrak/t3-orkestra-multi-agent/releases/download/v1.1.0"
+Invoke-WebRequest "$base/orkestra-gate-v1.1.0-x86_64-pc-windows-msvc.zip" -OutFile orkestra-gate.zip
+Invoke-WebRequest "$base/SHA256SUMS.txt" -OutFile SHA256SUMS.txt
+Expand-Archive orkestra-gate.zip -DestinationPath .
+.\orkestra-gate.exe health --mock
+.\orkestra-gate.exe level0 .\skills\t3-orkestra
+```
+
+Kaynaktan derlemek için:
+
+```bash
+cd tools/orkestra-gate
+cargo test --locked
+cargo clippy --all-targets -- -D warnings
+cargo build --release --locked
+./target/release/orkestra-gate level0 ../../skills/t3-orkestra
+```
+
+### 2. Skill'i kur (Python gerekmez)
 
 ```bash
 git clone https://github.com/vandrak/t3-orkestra-multi-agent t3-orkestra-multi-agent
 cd t3-orkestra-multi-agent
+mkdir -p ~/.agents/skills && cp -r skills/t3-orkestra ~/.agents/skills/   # ortak kullanıcı yolu
+# veya yalnız bu proje (Claude Code): mkdir -p .claude/skills && cp -r skills/t3-orkestra .claude/skills/
+```
+
+Skill'in adı `t3-orkestra` olarak kalır; yalnız GitHub deposunun adı `t3-orkestra-multi-agent`'tır.
+
+**İsteğe bağlı Python 3.9+ (yalnızca skill kopyalama betiği `kur.py` için):** Skill kurulumu ve `orkestra-gate` Python gerektirmez. `kur.py` yalnızca `skills/t3-orkestra` klasörünü seçilen aracın skill klasörüne kopyalayan isteğe bağlı bir yardımcıdır ve Python 3.9 veya üstü (standart kütüphane) ister. Elle kopyalamak yerine kullanmak isterseniz:
+
+```bash
 python kur.py --list                      # hangi araç için nereye kurulur
 python kur.py --hedef agents --scope user # ortak ~/.agents/skills yolu (çoğu araç okur)
 python kur.py --hedef claude --dest .     # yalnız bu projeye (Claude Code)
 ```
 
-`--hedef` değerleri: `claude`, `codex`, `gemini`, `opencode`, `cursor`, `copilot`, `antigravity`, `agents`. `--dry-run` yalnız ne yapacağını gösterir, `--force` farklı dosyanın üstüne yazar. Elle kurmak isterseniz `skills/t3-orkestra` klasörünü aracın skill klasörüne kopyalayın. Skill'in adı `t3-orkestra` olarak kalır; yalnız GitHub deposunun adı `t3-orkestra-multi-agent`'tır.
+`--hedef` değerleri: `claude`, `codex`, `gemini`, `opencode`, `cursor`, `copilot`, `antigravity`, `agents`. `--dry-run` yalnız ne yapacağını gösterir, `--force` farklı dosyanın üstüne yazar.
 
 ## Kısa kullanım örneği
 
 ![plan.py ve chains.py gerçek çıktısı](docs/img/demo.svg)
 
-1. Kurulu skill klasöründe örnek zincir dosyasını kopyalayıp kendi sağlayıcılarınızı yazın (`<...>` yer tutucularını değiştirin):
+1. Önce Rust kapısını çalıştırın (Python gerekmez): `./orkestra-gate health --mock` ve `./orkestra-gate level0 ~/.agents/skills/t3-orkestra`. Ardından kurulu skill klasöründe örnek zincir dosyasını kopyalayıp kendi sağlayıcılarınızı yazın (`<...>` yer tutucularını değiştirin):
 
    ```bash
    cd ~/.claude/skills/t3-orkestra

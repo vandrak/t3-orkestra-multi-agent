@@ -1,0 +1,29 @@
+# t3-orkestra-multi-agent
+
+> Rust-first Agent Skills package (`SKILL.md`) for cost-aware multi-agent orchestration in coding-agent CLIs: driver, advisor, worker and verifier roles, cheapest-first fallback chains, four verification levels, loops capped at 3 rounds and worker brief templates. Primary helper CLI is `orkestra-gate`, a zero-dependency std-only Rust binary (static v1.1.0 release binaries). Optional Python 3.9+ standard-library helpers: `plan.py`, `chains.py`, `lanes.py`, and `kur.py` (skill-copy helper only). MIT licensed.
+
+## Quick install (Rust first)
+
+1. Get `orkestra-gate` v1.1.0: download `orkestra-gate-v1.1.0-x86_64-unknown-linux-musl.tar.gz` or `orkestra-gate-v1.1.0-x86_64-pc-windows-msvc.zip` from https://github.com/vandrak/t3-orkestra-multi-agent/releases/tag/v1.1.0 (plus `SHA256SUMS.txt`), or build from source: `cd tools/orkestra-gate && cargo build --release --locked`.
+2. Verify: `./orkestra-gate health --mock` and `./orkestra-gate level0 ./skills/t3-orkestra` (exit codes: 0 clean, 1 findings, 2 usage/I/O error).
+3. Install the skill by copying: `mkdir -p ~/.agents/skills && cp -r skills/t3-orkestra ~/.agents/skills/` (or project path `.claude/skills`, `.opencode/skills`, `.cursor/skills`, `.github/skills`, `.gemini/skills`).
+
+## Optional Python 3.9+ (skill-copy helper and secondary helpers)
+
+- Python is not required to install the skill or run `orkestra-gate`.
+- `kur.py` is optional and only copies the skill folder to a tool's skills path: `python kur.py --list`, `python kur.py --hedef agents --scope user`, `python kur.py --hedef claude --dest .`. Targets: `claude`, `codex`, `gemini`, `opencode`, `cursor`, `copilot`, `antigravity`, `agents`.
+- Optional stdlib helpers: `python scripts/plan.py check plan.json` (task split, waves, token budget), `python scripts/chains.py validate|pick|classify` (fallback chain and error classification), `python scripts/lanes.py check|create|collect|status|clean` (git worktree lanes; never pushes).
+- Tests: `python -m unittest discover -s tests`.
+
+## orkestra-gate (std-only Rust CLI, v1.1.0)
+
+- `health --mock`: zero-retry classification of mock provider probes (`200` ok/use, `503` transient/retry, `429` rate/retry, `401` auth/skip).
+- `level0 <path>`: scans a file or directory for JSON validity, delimiter balance (`.rs`, `.py`, `.js`, `.ts`, `.toml`) and basic secret patterns; placeholders like `<...>`, `${...}`, `***REDACTED***` are ignored.
+
+## Files
+
+- [README.md](README.md) (Türkçe), [README.en.md](README.en.md) (English)
+- [skills/t3-orkestra/SKILL.md](skills/t3-orkestra/SKILL.md): the skill
+- [tools/orkestra-gate/](tools/orkestra-gate/): Rust std-only CLI
+- [docs/img/overview.svg](docs/img/overview.svg), [docs/img/overview.en.svg](docs/img/overview.en.svg): workflow diagrams
+- [CHANGELOG.md](CHANGELOG.md): release history (`v1.1.0` - 2026-12-25)

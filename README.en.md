@@ -7,8 +7,9 @@
 [![Rust CI](https://github.com/vandrak/t3-orkestra-multi-agent/actions/workflows/rust.yml/badge.svg)](https://github.com/vandrak/t3-orkestra-multi-agent/actions/workflows/rust.yml)
 ![Rust std-only](https://img.shields.io/badge/rust-std--only-DEA584)
 [![Release](https://img.shields.io/github/v/release/vandrak/t3-orkestra-multi-agent)](https://github.com/vandrak/t3-orkestra-multi-agent/releases)
+![Python optional](https://img.shields.io/badge/python-optional%20helper-3776AB)
 
-**t3-orkestra is an open-source Agent Skills package (`SKILL.md`) that tells a coding-agent CLI which task to delegate to which subagent, how much to verify, and when a loop must stop.** It is written for developers who run several subagents and want to keep cost under control: it defines driver, advisor, worker and verifier roles, a cheapest-first fallback chain, four verification levels, loops capped at 3 rounds and a worker brief template. Three small scripts come with it: `plan.py` checks the task split before work starts, `chains.py` picks the fallback target and classifies errors, and `lanes.py` runs parallel writers in git worktrees. It was written for T3 Code, and `kur.py` has install paths for Claude Code, Codex CLI, Gemini CLI, OpenCode, Cursor, Copilot CLI and Antigravity. It names no models.
+**t3-orkestra is an open-source Agent Skills package (`SKILL.md`) that tells a coding-agent CLI which task to delegate to which subagent, how much to verify, and when a loop must stop.** It is written for developers who run several subagents and want to keep cost under control: it defines driver, advisor, worker and verifier roles, a cheapest-first fallback chain, four verification levels, loops capped at 3 rounds and a worker brief template. Its primary helper CLI is the zero-dependency Rust `std`-only binary **`orkestra-gate`** (static v1.1.0 release binaries). Optional Python 3.9+ helpers (`plan.py`, `chains.py`, `lanes.py` and the skill-copy helper `kur.py`) are secondary, standard-library tools. It was written for T3 Code, and install paths are documented for Claude Code, Codex CLI, Gemini CLI, OpenCode, Cursor, Copilot CLI and Antigravity. It names no models.
 
 ![Driver, workers and verifier flow](docs/img/overview.en.svg)
 
@@ -16,7 +17,7 @@
 
 - [What is t3-orkestra and what does it do?](#what-is-t3-orkestra-and-what-does-it-do)
 - [Which agents does it support?](#which-agents-does-it-support)
-- [How do I install it?](#how-do-i-install-it)
+- [Quick install: Rust first (v1.1.0)](#quick-install-rust-first-v110)
 - [Quick usage example](#quick-usage-example)
 - [orkestra-gate (std-only Rust CLI)](#orkestra-gate-std-only-rust-cli)
 - [How does it work?](#how-does-it-work)
@@ -43,7 +44,7 @@ The skill is a guidance file. It is not a runtime that enforces the rules; it sh
 
 ## Which agents does it support?
 
-The skill works in tools that read the `SKILL.md` format. `kur.py` knows the install path for these targets:
+The skill works in tools that read the `SKILL.md` format. The optional Python copy helper `kur.py` knows the install path for these targets (manual copying works too):
 
 | Tool | Skills path (project / user) | Subagents | Without subagents (`spawn: cli`) |
 |---|---|---|---|
@@ -58,25 +59,68 @@ The skill works in tools that read the `SKILL.md` format. `kur.py` knows the ins
 
 Paths and commands were checked against the official docs on 2026-12-09. Tools change fast, so trust your tool's own docs. For a tool without a subagent concept, every worker runs as its own process in its own git worktree (`scripts/lanes.py`).
 
-## How do I install it?
+## Quick install: Rust first (v1.1.0)
 
-Needs: Python 3.9 or newer (only for `kur.py` and the helper scripts, standard library) and a coding-agent CLI.
+The primary helper CLI is **`orkestra-gate`**, a `std`-only Rust binary in `tools/orkestra-gate/` (zero external crates, builds offline; static v1.1.0 release binaries). Copying the skill folder and running `orkestra-gate` needs no Python.
+
+### 1. Get `orkestra-gate` (download or build)
+
+```bash
+# Linux x86_64 (static musl) — v1.1.0 release
+base=https://github.com/vandrak/t3-orkestra-multi-agent/releases/download/v1.1.0
+curl -LO "$base/orkestra-gate-v1.1.0-x86_64-unknown-linux-musl.tar.gz"
+curl -LO "$base/SHA256SUMS.txt"
+sha256sum -c SHA256SUMS.txt --ignore-missing
+tar -xzf orkestra-gate-v1.1.0-x86_64-unknown-linux-musl.tar.gz
+./orkestra-gate-v1.1.0-x86_64-unknown-linux-musl/orkestra-gate health --mock
+```
+
+```powershell
+# Windows x86_64 (+crt-static) — v1.1.0 release
+$base = "https://github.com/vandrak/t3-orkestra-multi-agent/releases/download/v1.1.0"
+Invoke-WebRequest "$base/orkestra-gate-v1.1.0-x86_64-pc-windows-msvc.zip" -OutFile orkestra-gate.zip
+Invoke-WebRequest "$base/SHA256SUMS.txt" -OutFile SHA256SUMS.txt
+Expand-Archive orkestra-gate.zip -DestinationPath .
+.\orkestra-gate.exe health --mock
+.\orkestra-gate.exe level0 .\skills\t3-orkestra
+```
+
+Build from source:
+
+```bash
+cd tools/orkestra-gate
+cargo test --locked
+cargo clippy --all-targets -- -D warnings
+cargo build --release --locked
+./target/release/orkestra-gate level0 ../../skills/t3-orkestra
+```
+
+### 2. Install the skill (no Python required)
 
 ```bash
 git clone https://github.com/vandrak/t3-orkestra-multi-agent t3-orkestra-multi-agent
 cd t3-orkestra-multi-agent
+mkdir -p ~/.agents/skills && cp -r skills/t3-orkestra ~/.agents/skills/   # shared user path
+# or this project only (Claude Code): mkdir -p .claude/skills && cp -r skills/t3-orkestra .claude/skills/
+```
+
+The skill name stays `t3-orkestra`; only the GitHub repository is named `t3-orkestra-multi-agent`.
+
+**Optional Python 3.9+ (only for the skill-copy script `kur.py`):** Installing the skill and running `orkestra-gate` does not need Python. `kur.py` is an optional helper that only copies `skills/t3-orkestra` into the chosen tool's skills folder, and it requires Python 3.9 or newer (standard library). If you prefer it over copying by hand:
+
+```bash
 python kur.py --list                      # where each tool gets it
 python kur.py --hedef agents --scope user # the shared ~/.agents/skills path (most tools read it)
 python kur.py --hedef claude --dest .     # this project only (Claude Code)
 ```
 
-`--hedef` (target) values: `claude`, `codex`, `gemini`, `opencode`, `cursor`, `copilot`, `antigravity`, `agents`. `--dry-run` only prints what it would do, `--force` overwrites differing files. To install by hand, copy `skills/t3-orkestra` into your tool's skills folder. The skill name stays `t3-orkestra`; only the GitHub repository is named `t3-orkestra-multi-agent`.
+`--hedef` (target) values: `claude`, `codex`, `gemini`, `opencode`, `cursor`, `copilot`, `antigravity`, `agents`. `--dry-run` only prints what it would do, `--force` overwrites differing files.
 
 ## Quick usage example
 
 ![Real output of plan.py and chains.py](docs/img/demo.svg)
 
-1. In the installed skill folder, copy the example chain file and fill in your own providers (replace the `<...>` placeholders):
+1. Run the Rust gate first (no Python needed): `./orkestra-gate health --mock` and `./orkestra-gate level0 ~/.agents/skills/t3-orkestra`. Then, in the installed skill folder, copy the example chain file and fill in your own providers (replace the `<...>` placeholders):
 
    ```bash
    cd ~/.claude/skills/t3-orkestra
